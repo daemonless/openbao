@@ -1,0 +1,23 @@
+cit:
+  mode: health
+  port: 8200
+  health: /v1/sys/health?standbyok=true&sealedcode=200&uninitcode=200
+  ready: "OpenBao server started"
+
+build:
+  architectures:
+    - amd64
+    - aarch64
+  variants:
+    - tag: latest
+      containerfile: Containerfile
+      default: true
+      tag_desc: "Official upstream OpenBao FreeBSD binary with built-in Web UI (auto-tracks latest release)."
+    - tag: pkg
+      containerfile: Containerfile.pkg
+      tag_desc: "FreeBSD Quarterly package (security/openbao, API and CLI without embedded Web UI)."
+    - tag: pkg-latest
+      containerfile: Containerfile.pkg
+      args:
+        BASE_VERSION: "15-latest"
+      tag_desc: "FreeBSD Latest package (security/openbao, API and CLI without embedded Web UI)."

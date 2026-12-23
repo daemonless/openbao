@@ -1,0 +1,41 @@
+#!/bin/sh
+# Start OpenBao; /init has already dropped to the run user.
+set -e
+
+# Prevent secret-bearing core dumps.
+ulimit -c 0
+
+dev_token="${BAO_DEV_ROOT_TOKEN_ID:-}"
+if [ -z "$dev_token" ] && [ -n "${BAO_DEV_ROOT_TOKEN_ID_FILE:-}" ] && [ -r "$BAO_DEV_ROOT_TOKEN_ID_FILE" ]; then
+    dev_token=$(cat "$BAO_DEV_ROOT_TOKEN_ID_FILE")
+fi
+
+case "${BAO_DEV_MODE:-false}" in
+    true|TRUE|1|yes|YES)
+        set -- /usr/local/bin/bao server -dev -dev-no-store-token \
+            -dev-listen-address="${BAO_DEV_LISTEN_ADDRESS:-0.0.0.0:8200}"
+        if [ -n "$dev_token" ]; then
+            set -- "$@" -dev-root-token-id="$dev_token"
+        fi
+        # Intentional word splitting: OPENBAO_ARGS holds optional CLI flags.
+        # shellcheck disable=SC2086
+        exec "$@" ${OPENBAO_ARGS}
+        ;;
+esac
+
+set -- /usr/local/bin/bao server -config=/config/openbao.hcl
+
+has_extra_conf=0
+for f in /config/config.d/*.hcl /config/config.d/*.json; do
+    if [ -f "$f" ]; then
+        has_extra_conf=1
+        break
+    fi
+done
+if [ "$has_extra_conf" = "1" ]; then
+    set -- "$@" -config=/config/config.d
+fi
+
+# Intentional word splitting: OPENBAO_ARGS holds optional CLI flags.
+# shellcheck disable=SC2086
+exec "$@" ${OPENBAO_ARGS}

@@ -1,0 +1,67 @@
+name: openbao
+
+x-daemonless:
+  title: "OpenBao"
+  icon: ":material-shield-key:"
+  category: "Security"
+  description: "Open-source secrets management, encryption, PKI, and key management server (Linux Foundation MPL-2.0 fork of HashiCorp Vault)."
+  upstream_url: "https://github.com/openbao/openbao"
+  web_url: "https://openbao.org/"
+  freshports_url: "https://www.freshports.org/security/openbao/"
+  user: "bsd"
+  mlock: false
+  upstream_binary: true
+  community: "Discord:https://discord.gg/Kb9tkhecZT"
+  appjail: true
+
+  docs:
+    env:
+      PUID: "User ID for the application process"
+      PGID: "Group ID for the application process"
+      TZ: "Timezone for the container"
+      BAO_LOCAL_CONFIG:
+        desc: "Inline JSON or HCL configuration snippet written to /config/config.d/99-local.json"
+        optional: true
+      BAO_DEV_MODE:
+        desc: "Set to true to run an ephemeral in-memory dev server instead of persistent storage"
+        optional: true
+      BAO_DEV_ROOT_TOKEN_ID:
+        desc: "Initial root token when BAO_DEV_MODE=true (supports BAO_DEV_ROOT_TOKEN_ID_FILE)"
+        optional: true
+      OPENBAO_ARGS:
+        desc: "Extra arguments passed to bao server"
+        optional: true
+      BAO_ADDR:
+        desc: "Default OpenBao address for CLI commands (not baked into the image so proxy/agent respect config files)"
+        optional: true
+    volumes:
+      /config: "Configuration (openbao.hcl, config.d/), persistent storage (data/), and audit logs (logs/)"
+    ports:
+      8200: "HTTP API and Web UI"
+
+  notes: |
+    `:latest` ships the official upstream FreeBSD binary with the built-in Web UI enabled at `/ui/`. `:pkg` and `:pkg-latest` track FreeBSD `security/openbao` (API/CLI only, no embedded Web UI).
+
+    On first start, `/config/openbao.hcl` is seeded with integrated Raft storage under `/config/data`, `ui = true`, and an HTTP listener on `0.0.0.0:8200`. Put it behind a TLS reverse proxy or edit `/config/openbao.hcl` for native TLS or multi-node Raft HA.
+
+    Initialize via the Web UI (`/ui/`) or `podman exec openbao bao operator init`. `compose.yaml` sets `BAO_ADDR=http://127.0.0.1:8200` (not baked into the image so `bao proxy`/`bao agent` respect `vault { address = ... }`), and `/usr/local/bin/vault` is symlinked to `bao`.
+
+    The same image supports `bao server`, `bao proxy`, and `bao agent` with built-in `kubernetes` auth/secrets and `postgresql-database-plugin` engines, `/openbao/*` directories, and a FreeBSD-native `/usr/local/bin/docker-entrypoint.sh` shim for `openbao-helm` Kubernetes deployments (including non-root and read-only root filesystems).
+
+services:
+  openbao:
+    image: ghcr.io/daemonless/openbao:latest
+    container_name: openbao
+    restart: unless-stopped
+
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=UTC
+      - BAO_ADDR=http://127.0.0.1:8200
+
+    volumes:
+      - /path/to/containers/openbao:/config
+
+    ports:
+      - "8200:8200"

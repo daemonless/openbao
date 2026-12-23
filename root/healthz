@@ -1,0 +1,4 @@
+#!/bin/sh
+# Daemonless healthcheck for OpenBao
+
+fetch -qo /dev/null "http://127.0.0.1:8200/v1/sys/health?standbyok=true&sealedcode=200&uninitcode=200"
