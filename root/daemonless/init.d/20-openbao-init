@@ -1,0 +1,42 @@
+#!/bin/sh
+# Runs before OpenBao starts; seeds default config and handles BAO_LOCAL_CONFIG.
+set -e
+
+if [ ! -d /config ] || [ ! -w /config ]; then
+    echo "[openbao-init] /config is not writable; skipping default config seeding"
+    exit 0
+fi
+
+mkdir -p /config/data /config/config.d /config/logs
+
+if [ ! -f /config/openbao.hcl ]; then
+    cat > /config/openbao.hcl << 'EOF'
+ui = true
+
+api_addr     = "http://127.0.0.1:8200"
+cluster_addr = "https://127.0.0.1:8201"
+
+storage "raft" {
+  path    = "/config/data"
+  node_id = "openbao"
+}
+
+listener "tcp" {
+  address     = "0.0.0.0:8200"
+  tls_disable = true
+}
+EOF
+fi
+
+local_conf="/config/config.d/99-local.json"
+local_marker="/config/config.d/.local-managed"
+if [ -n "${BAO_LOCAL_CONFIG:-}" ]; then
+    printf '%s\n' "$BAO_LOCAL_CONFIG" > "$local_conf"
+    touch "$local_marker"
+elif [ -f "$local_marker" ]; then
+    rm -f "$local_conf" "$local_marker"
+fi
+
+if [ "$(id -u)" = "0" ]; then
+    chown -R bsd:bsd /config
+fi
